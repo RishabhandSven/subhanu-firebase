@@ -2,7 +2,7 @@
 
 A role-aware, backend-first Learning Management System (LMS) AI prototype engineered for **Subhanu Technologies**. This platform demonstrates automated instructional content generation, human-in-the-loop rubric grading, student academic risk detection, and parent audit logging.
 
-Built with **Python 3.10+**, **FastAPI**, **PostgreSQL** (`psycopg` v3), and the **Google GenAI SDK** (`gemini-3.8-flash`), with a zero-build detachable demo frontend.
+Built with **Python 3.10+**, **FastAPI**, **PostgreSQL** (`psycopg` v3), and the **Groq SDK** (`openai/gpt-oss-20b`), with a zero-build detachable demo frontend.
 
 ---
 
@@ -41,7 +41,7 @@ The prototype is designed with a **backend-first** paradigm, decoupling AI orche
                       v                                     v
 +------------------------------------+   +------------------------------------------+
 |      Persistence Layer (db.py)     |   |          AI Engine (agents.py)           |
-|  - PostgreSQL (psycopg v3)         |   |  - Google GenAI SDK (gemini-3.8-flash)   |
+|  - PostgreSQL (psycopg v3)         |   |  - Groq SDK (openai/gpt-oss-20b)        |
 |  - DDL Schema & Indexes            |   |  - Strict Pydantic JSON Schemas          |
 |  - Deterministic Risk Recompute    |   |  - Grounding & Anti-Hallucination Guard  |
 |  - Idempotent Seed Data            |   |  - Mandatory PENDING_APPROVAL Lock       |
@@ -51,9 +51,9 @@ The prototype is designed with a **backend-first** paradigm, decoupling AI orche
 ### Low-Level Design (LLD) & Data Flow
 
 1. **Study Pack Generation**:
-   `POST /study-packs` $\rightarrow$ `agents.generate_study_pack()` $\rightarrow$ Gemini validates source text against requested topic. If concepts are absent, Gemini records them under `missing_info_notes` $\rightarrow$ Output persisted into `study_outputs` table with `student_id`.
+   `POST /study-packs` $\rightarrow$ `agents.generate_study_pack()` $\rightarrow$ Groq validates source text against requested topic. If concepts are absent, Groq records them under `missing_info_notes` $\rightarrow$ Output persisted into `study_outputs` table with `student_id`.
 2. **Descriptive Answer Evaluation & Review**:
-   `POST /evaluations` $\rightarrow$ `agents.evaluate_descriptive_answer()` $\rightarrow$ Gemini computes `ai_score` (0–100), detailed rubric feedback, and `missing_concepts` $\rightarrow$ Record saved in `evaluations` table strictly with `status = 'PENDING_APPROVAL'`.
+   `POST /evaluations` $\rightarrow$ `agents.evaluate_descriptive_answer()` $\rightarrow$ Groq computes `ai_score` (0–100), detailed rubric feedback, and `missing_concepts` $\rightarrow$ Record saved in `evaluations` table strictly with `status = 'PENDING_APPROVAL'`.
 3. **Trainer Grade Review & Publishing**:
    `PATCH /evaluations/{id}/review` $\rightarrow$ Trainer accepts AI score or specifies `final_score` and `trainer_comments` $\rightarrow$ Status changes to `APPROVED` or `REJECTED`. Students only query `WHERE status = 'APPROVED'`.
 4. **Risk Computation**:
@@ -117,7 +117,7 @@ The `parent_audit_logs` table records every guardian communication and intervent
 ### Prerequisites
 - Python 3.10+
 - Docker (for PostgreSQL) or an existing PostgreSQL instance
-- Google Gemini API Key (or GCP Vertex AI service credentials)
+- Groq API Key (https://console.groq.com/keys)
 
 ### Step 1: Clone and Configure Environment
 1. Clone the repository and navigate into the workspace:
@@ -130,10 +130,8 @@ The `parent_audit_logs` table records every guardian communication and intervent
    ```
 3. Edit `.env` and set your API key:
    ```ini
-   GEMINI_API_KEY=your_gemini_api_key
-   GOOGLE_GENAI_USE_VERTEXAI=False
-   GOOGLE_CLOUD_PROJECT=YOUR_PROJECT_ID
-   GOOGLE_CLOUD_LOCATION=us-central1
+   GROQ_API_KEY=your_groq_api_key
+   GROQ_MODEL=openai/gpt-oss-20b
    DATABASE_URL=postgresql://postgres:password@localhost:5432/subhanu_lms
    ```
 
@@ -152,7 +150,7 @@ python -m venv .venv
 # Linux / macOS:
 # source .venv/bin/activate
 
-pip install fastapi uvicorn "psycopg[binary]" google-genai pydantic
+pip install fastapi uvicorn "psycopg[binary]" groq pydantic python-dotenv
 ```
 
 ### Step 4: Run the Backend
@@ -174,10 +172,10 @@ Open `demo_ui/index.html` in your browser:
 
 ---
 
-## 5. Cloud Deployment (GCP / Vertex AI & Cloud Run)
+## 5. Cloud Deployment (Firebase Hosting & Cloud Run)
 
 To run this backend on Google Cloud Platform:
-1. **Enable Vertex AI**: Set `GOOGLE_GENAI_USE_VERTEXAI=True`, `GOOGLE_CLOUD_PROJECT=YOUR_PROJECT_ID`, and `GOOGLE_CLOUD_LOCATION=us-central1`. Ensure the Cloud Run service account has the `roles/aiplatform.user` IAM role.
+1. **Groq Key**: Provide `GROQ_API_KEY` via Google Secret Manager (never commit it). Frontend is deployed with `firebase deploy --only hosting:lms-rishabhroy --project internship-assessment-eed65`.
 2. **Cloud SQL**: Deploy a Cloud SQL for PostgreSQL instance, set `DATABASE_URL` via Google Secret Manager, and connect using the Cloud SQL Auth Proxy or Unix socket.
 3. **Cloud Run Deployment**:
    ```bash
@@ -185,7 +183,7 @@ To run this backend on Google Cloud Platform:
      --source . \
      --region us-central1 \
      --allow-unauthenticated \
-     --set-env-vars GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_PROJECT=YOUR_PROJECT_ID
+     --set-secrets GROQ_API_KEY=groq-api-key:latest --set-env-vars GROQ_MODEL=openai/gpt-oss-20b
    ```
 
 ---

@@ -163,6 +163,18 @@
     </div>
   </div>
 
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    const firebaseConfig = {
+      apiKey: "AIzaSyAPS0Naj0md6G9VqJ_IABh2GDzUQKppHF4",
+      authDomain: "internship-assessment-eed65.firebaseapp.com",
+      projectId: "internship-assessment-eed65",
+      storageBucket: "internship-assessment-eed65.firebasestorage.app",
+      messagingSenderId: "1084201897893",
+      appId: "1:1084201897893:web:c392cc945d7154b2cda24c"
+    };
+    window.firebaseApp = initializeApp(firebaseConfig);
+  </script>
   <script>
     const API_BASE = "http://127.0.0.1:8000";
 
@@ -213,7 +225,7 @@
       const resBox = document.getElementById("spResult");
       const btn = document.getElementById("btnGenStudyPack");
 
-      resBox.innerHTML = "<em>Generating study pack using Gemini 2.5 Flash...</em>";
+      resBox.innerHTML = "<em>Generating study pack using Groq (gpt-oss-20b)...</em>";
       btn.disabled = true;
 
       try {
@@ -256,7 +268,7 @@
       const resBox = document.getElementById("evalResult");
       const btn = document.getElementById("btnRunEval");
 
-      resBox.innerHTML = "<em>Evaluating descriptive answer with Gemini 2.5 Flash...</em>";
+      resBox.innerHTML = "<em>Evaluating descriptive answer with Groq (gpt-oss-20b)...</em>";
       btn.disabled = true;
 
       try {

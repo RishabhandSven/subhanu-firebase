@@ -27,7 +27,7 @@ def get_db_url() -> str:
 def get_connection(db_url: Optional[str] = None) -> Generator[psycopg.Connection, None, None]:
     """Provide a transactional psycopg connection with dictionary row factory."""
     url = db_url or get_db_url()
-    conn = psycopg.connect(url, row_factory=dict_row)
+    conn = psycopg.connect(url, row_factory=dict_row, connect_timeout=5)
     try:
         yield conn
         conn.commit()

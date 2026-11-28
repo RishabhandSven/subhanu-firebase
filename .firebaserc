@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "internship-assessment-eed65"
+  },
+  "targets": {
+    "internship-assessment-eed65": {
+      "hosting": {
+        "lms-rishabhroy": ["lms-rishabhroy"]
+      }
+    }
+  }
+}

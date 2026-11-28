@@ -9,7 +9,7 @@ This document records the prompt engineering methodology, structured output sche
 ### Prompt 1: Grounded Study Pack Generator (`generate_study_pack`)
 
 - **Objective**: Generate concise summaries, key technical terms, and revision flashcards strictly grounded in provided instructional source text.
-- **Model**: `gemini-3.8-flash`
+- **Model**: `openai/gpt-oss-20b` (Groq)
 - **Output Mode**: `response_mime_type="application/json"` with Pydantic schema validation (`StudyPackOutput`).
 
 #### Prompt Text
@@ -57,7 +57,7 @@ Source Text:
 ### Prompt 2: Descriptive Answer Rubric Evaluator (`evaluate_descriptive_answer`)
 
 - **Objective**: Rigorously grade a student's open-ended descriptive response against a trainer-defined rubric, outputting numerical marks, detailed feedback, and missing concepts.
-- **Model**: `gemini-3.8-flash`
+- **Model**: `openai/gpt-oss-20b` (Groq)
 - **Output Mode**: `response_mime_type="application/json"` with Pydantic schema validation (`EvaluationOutput`).
 
 #### Prompt Text
@@ -132,7 +132,7 @@ When presenting or demonstrating the Subhanu LMS prototype, highlight these four
 1. **Backend-First Architectural Purity**:
    - *"Notice how clean the workspace is: exactly 8 files, zero frontend build step, yet completely functional. The demo UI is totally decoupled and can be deleted the moment the real LMS frontend is ready to integrate."*
 2. **Pedagogical Safety & Grounding**:
-   - *"In our study pack generator, notice the `missing_info_notes` alert. If the instructor uploads an incomplete text, our Gemini prompt explicitly flags the gaps to the student rather than hallucinating external facts."*
+   - *"In our study pack generator, notice the `missing_info_notes` alert. If the instructor uploads an incomplete text, our Groq prompt explicitly flags the gaps to the student rather than hallucinating external facts."*
 3. **Human-in-the-Loop Evaluation Governance**:
    - *"Every AI evaluation is locked in `PENDING_APPROVAL`. Notice what happens when we switch to the Student role in the UI: the student cannot see their grade until a human trainer reviews the rubric, optionally adjusts the score, and clicks Approve."*
 4. **Transparent Academic Risk & Audit Trail**:

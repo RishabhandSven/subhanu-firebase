@@ -1,21 +1,22 @@
 """LLM agent helpers for Subhanu Technologies LMS AI prototype.
 
-Uses Google GenAI SDK (`google-genai`) with `gemini-3.8-flash` and strict
-JSON schema / MIME output typing for study packs and descriptive answer evaluations.
+Uses the Groq SDK (`groq`) with `openai/gpt-oss-20b` (configurable via GROQ_MODEL)
+and JSON-mode output validated against strict Pydantic schemas for study packs
+and descriptive answer evaluations.
 """
 
 from __future__ import annotations
 
+import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Type
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
+from groq import Groq
 from pydantic import BaseModel, Field
 
 load_dotenv()
 
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 
 class KeyTermItem(BaseModel):
@@ -68,30 +69,53 @@ class EvaluationOutput(BaseModel):
     )
 
 
-def get_genai_client(api_key: Optional[str] = None) -> genai.Client:
-    """Instantiate Google GenAI client checking environment flags."""
-    key = api_key or os.getenv("GEMINI_API_KEY")
-    use_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "false").lower() in ("true", "1", "yes")
+def get_groq_client(api_key: Optional[str] = None) -> Groq:
+    """Instantiate Groq client using GROQ_API_KEY from the environment / local .env."""
+    key = api_key or os.getenv("GROQ_API_KEY")
+    if not key:
+        raise ValueError("GROQ_API_KEY is not set. Add it to your local .env file.")
+    return Groq(api_key=key)
 
-    if use_vertex:
-        project = os.getenv("GOOGLE_CLOUD_PROJECT", "YOUR_PROJECT_ID")
-        location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
-        return genai.Client(vertexai=True, project=project, location=location)
 
-    return genai.Client(api_key=key)
+def _structured_completion(
+    client: Groq,
+    model: str,
+    prompt: str,
+    schema: Type[BaseModel],
+    temperature: float,
+) -> BaseModel:
+    """Run a JSON-mode Groq chat completion and validate it against a Pydantic schema."""
+    system = (
+        "You are a precise assistant that replies ONLY with a single valid JSON object "
+        "matching this JSON Schema exactly (no markdown, no extra keys):\n"
+        + json.dumps(schema.model_json_schema())
+    )
+    response = client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": prompt},
+        ],
+        response_format={"type": "json_object"},
+        temperature=temperature,
+    )
+    text = response.choices[0].message.content if response.choices else None
+    if not text:
+        raise ValueError("Empty response received from Groq model.")
+    return schema.model_validate_json(text)
 
 
 def generate_study_pack(
     title: str,
     source_text: str,
-    client: Optional[genai.Client] = None,
+    client: Optional[Groq] = None,
     model: str = DEFAULT_MODEL,
 ) -> Dict[str, Any]:
     """Generate structured study pack grounded strictly in provided source_text.
 
     Explicitly flags missing information rather than fabricating facts.
     """
-    ai_client = client or get_genai_client()
+    ai_client = client or get_groq_client()
 
     prompt = f"""
 You are an expert instructional designer and LMS AI assistant for Subhanu Technologies.
@@ -111,20 +135,7 @@ Source Text:
 \"\"\"
 """
 
-    response = ai_client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=StudyPackOutput,
-            temperature=0.2,
-        ),
-    )
-
-    if response.text is None:
-        raise ValueError("Empty response received from Gemini model.")
-
-    output_model = StudyPackOutput.model_validate_json(response.text)
+    output_model = _structured_completion(ai_client, model, prompt, StudyPackOutput, 0.2)
     return output_model.model_dump()
 
 
@@ -132,7 +143,7 @@ def evaluate_descriptive_answer(
     topic: str,
     rubric: str,
     answer_text: str,
-    client: Optional[genai.Client] = None,
+    client: Optional[Groq] = None,
     model: str = DEFAULT_MODEL,
 ) -> Dict[str, Any]:
     """Evaluate a student's descriptive response against a trainer rubric.
@@ -141,7 +152,7 @@ def evaluate_descriptive_answer(
     AI evaluations provide a score and feedback but ALWAYS remain in `PENDING_APPROVAL`
     status to await trainer verification.
     """
-    ai_client = client or get_genai_client()
+    ai_client = client or get_groq_client()
 
     prompt = f"""
 You are an expert evaluator and academic tutor for Subhanu Technologies LMS.
@@ -166,20 +177,7 @@ Student Answer:
 \"\"\"
 """
 
-    response = ai_client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=EvaluationOutput,
-            temperature=0.1,
-        ),
-    )
-
-    if response.text is None:
-        raise ValueError("Empty response received from Gemini model.")
-
-    output_model = EvaluationOutput.model_validate_json(response.text)
+    output_model = _structured_completion(ai_client, model, prompt, EvaluationOutput, 0.1)
     result = output_model.model_dump()
     # Enforce non-negotiable governance constraint
     result["suggested_status"] = "PENDING_APPROVAL"

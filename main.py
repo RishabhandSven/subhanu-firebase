@@ -13,6 +13,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+import psycopg
+import psycopg.types.json
 
 import agents
 import db
@@ -46,7 +48,13 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://lms-rishabhroy.web.app",
+        "https://lms-rishabhroy.firebaseapp.com",
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "null",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

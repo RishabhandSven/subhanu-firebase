@@ -1,0 +1,9 @@
+{
+  "hosting": [
+    {
+      "target": "lms-rishabhroy",
+      "public": "demo_ui",
+      "ignore": ["**/.*"]
+    }
+  ]
+}
